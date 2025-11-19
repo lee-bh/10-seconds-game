@@ -1,0 +1,105 @@
+<!DOCTYPEhtml>
+<htmllang="ko">
+<head>
+<metacharset="UTF-8">
+<title>10초 감지 게임</title>
+<style>
+  body { display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh; font-family:sans-serif; }
+  #startStopBtn { padding:20px40px; font-size:24px; cursor:pointer; }
+  table { margin-top:20px; border-collapse:collapse; width:50%; }
+  th, td { border:1px solid #ccc; padding:8px; text-align:center; }
+  input { width:100%; box-sizing:border-box; }
+</style>
+</head>
+<body>
+
+<p>Start 버튼을 누르고 10초가 지났다고 생각했을 때 다시 Stop 버튼을 눌러주세요.</p>
+<buttonid="startStopBtn">Start</button>
+
+<divid="newRowForm"></div>
+<divid="tableContainer"></div>
+
+<script>
+const API_URL = "https://script.google.com/macros/s/AKfycbw2AW_DGcnyCiaLFNCwguXH-Ajc0QE_8HdvFvU3X8NUdqIcsElYK7iVIKtBjA8tfkBn/exec";
+
+let headers = ['name','record'];
+let rows = [];
+let startTime = null;
+let isRunning = false;
+
+const btn = document.getElementById('startStopBtn');
+btn.addEventListener('click', () => {
+  if (!isRunning) {
+    startTime = Date.now();
+    btn.textContent = 'Stop';
+    isRunning = true;
+  } else {
+    const elapsed = (Date.now() - startTime) / 1000; // 초 단위
+    const diff = Math.abs(10 - elapsed).toFixed(2);
+    isRunning = false;
+    btn.textContent = 'Start';
+   
+    const name = prompt(`10초 감지 기록: ${elapsed.toFixed(2)}초\n이름을 입력해주세요:`,'');
+    if(name) submitRecord(name, diff);
+  }
+});
+
+// 기록 전송
+async function submitRecord(name, record) {
+  try {
+    const form = new FormData();
+    form.append('action','create');
+    form.append('name', name);
+    form.append('record', record);
+
+    const res = await fetch(API_URL, { method:'POST', body:form });
+    const json = await res.json();
+    if(json.status !== 'success') throw json.message || '기록 실패';
+   
+    loadSheet(); // 기록 불러오기
+  } catch(err) {
+    alert('Error: ' + err);
+  }
+}
+
+// 기록 불러오기
+async function loadSheet() {
+  try {
+    const res = await fetch(`${API_URL}?action=read`);
+    const json = await res.json();
+    if(json.status !== 'success') throw json.message;
+
+    rows = json.data.rows;
+    // record가 작은 순으로 정렬
+    rows.sort((a,b)=>parseFloat(a[1])-parseFloat(b[1]));
+
+    renderTable();
+  } catch(err) {
+    alert('Error: ' + err);
+  }
+}
+
+function renderTable() {
+  if(!rows.length) {
+    document.getElementById('tableContainer').innerHTML='기록이 없습니다.';
+    return;
+  }
+  let html = '<table><tr>';
+  headers.forEach(h => html += `<th>${h}</th>`);
+  html += '</tr>';
+
+  rows.forEach(row=>{
+    html += '<tr>';
+    row.forEach(cell=> html += `<td>${cell}</td>`);
+    html += '</tr>';
+  });
+  html += '</table>';
+  document.getElementById('tableContainer').innerHTML = html;
+}
+
+// 초기 로드
+loadSheet();
+</script>
+
+</body>
+</html>
